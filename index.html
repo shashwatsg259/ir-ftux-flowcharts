@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Identity Resilience — FTUX &amp; Empty States</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --purple: #a78bfa;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a5f, #0f172a);
+      border-bottom: 1px solid var(--border);
+      padding: 2rem 3rem;
+    }
+    header h1 { font-size: 1.75rem; font-weight: 700; }
+    header p { color: var(--muted); margin-top: 0.25rem; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 2rem 3rem; }
+
+    .legend {
+      display: flex; gap: 1.5rem; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 1rem 1.5rem; margin-bottom: 2rem;
+    }
+    .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
+    .legend-dot {
+      width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+    }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 2rem;
+      overflow: hidden;
+    }
+    .section-header {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 0.75rem;
+      cursor: pointer; user-select: none;
+    }
+    .section-header:hover { background: rgba(56, 189, 248, 0.05); }
+    .section-header h2 { font-size: 1.125rem; font-weight: 600; }
+    .section-badge {
+      font-size: 0.75rem; padding: 0.125rem 0.5rem; border-radius: 9999px;
+      font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .badge-ftux { background: rgba(74, 222, 128, 0.15); color: var(--green); }
+    .badge-partial { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .badge-none { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .badge-missing { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+
+    .section-body { padding: 1.5rem; }
+    .mermaid {
+      display: flex; justify-content: center;
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 8px; padding: 1.5rem;
+    }
+    .mermaid svg { max-width: 100%; height: auto; }
+
+    .summary-table {
+      width: 100%; border-collapse: collapse; margin-top: 2rem;
+      font-size: 0.875rem;
+    }
+    .summary-table th {
+      text-align: left; padding: 0.75rem 1rem;
+      background: var(--surface); border-bottom: 2px solid var(--border);
+      color: var(--accent); font-weight: 600; position: sticky; top: 0;
+    }
+    .summary-table td {
+      padding: 0.75rem 1rem; border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .summary-table tr:hover td { background: rgba(56, 189, 248, 0.03); }
+    .tag {
+      display: inline-block; font-size: 0.7rem; padding: 0.1rem 0.4rem;
+      border-radius: 4px; font-weight: 600;
+    }
+    .tag-yes { background: rgba(74, 222, 128, 0.15); color: var(--green); }
+    .tag-partial { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .tag-no { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+    .tag-sla { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+
+    .callout {
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      border-radius: 8px; padding: 1rem 1.5rem; margin-bottom: 2rem;
+      display: flex; align-items: flex-start; gap: 0.75rem;
+    }
+    .callout-icon { font-size: 1.25rem; flex-shrink: 0; line-height: 1.4; }
+    .callout-text h3 { font-size: 0.95rem; color: var(--red); margin-bottom: 0.25rem; }
+    .callout-text p { font-size: 0.85rem; color: var(--muted); }
+
+    .chevron {
+      transition: transform 0.2s; font-size: 0.875rem; color: var(--muted);
+    }
+    .section.collapsed .chevron { transform: rotate(-90deg); }
+    .section.collapsed .section-body { display: none; }
+
+    footer {
+      text-align: center; padding: 2rem; color: var(--muted);
+      font-size: 0.8rem; border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Identity Resilience (IR) Room — FTUX &amp; Empty States Audit</h1>
+  <p>Every page, every FTUX state, every prerequisite — at a glance</p>
+</header>
+
+<div class="container">
+
+  <div class="callout">
+    <span class="callout-icon">&#x26A0;</span>
+    <div class="callout-text">
+      <h3>"Assign SLA" FTUX — Not Present on Any IR Page</h3>
+      <p>No page in the Identity Resilience room renders an "Assign SLA" FTUX state. SLA routes are defined in
+        <code>sla.routes.json</code> but the page components are not implemented.</p>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Full FTUX</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div> Partial / Widget Empty State</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--muted)"></div> No FTUX</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div> Not Implemented</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div> External Package</div>
+  </div>
+
+  <!-- 1. Top-Level User Journey -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Top-Level User Journey</h2>
+      <span class="section-badge badge-ftux">Entry Flow</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  START(["User enters IR Room"]) --> CHECK_LICENSE{"License &amp;\nOnboarding\ncomplete?"}
+  CHECK_LICENSE -->|No| ONBOARDING["<b>Onboarding Page</b>\n5 card variants based on\nlicense + role"]
+  CHECK_LICENSE -->|Yes| CHECK_PROVIDER{"Identity\nProvider\nadded?"}
+  CHECK_PROVIDER -->|No| SETUP_FTUX["<b>Setup FTUX Page</b>\nFtuxEmptyState\n• Add Identity Provider\n• Add User"]
+  CHECK_PROVIDER -->|Yes| MAIN_IR["<b>Main IR Room</b>\nDashboard + All Pages"]
+
+  ONBOARDING --> CHECK_PROVIDER
+  SETUP_FTUX --> MAIN_IR
+
+  style START fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style ONBOARDING fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style SETUP_FTUX fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style MAIN_IR fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style CHECK_LICENSE fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style CHECK_PROVIDER fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Onboarding Variants -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Onboarding — 5 Card Variants</h2>
+      <span class="section-badge badge-ftux">Full FTUX</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  OB(["Onboarding Page"]) --> LIC{"License\nType?"}
+
+  LIC -->|Identity Security| SEC_CUST{"Customer\nType?"}
+  LIC -->|Identity Recovery| REC_CUST{"Customer\nType?"}
+
+  SEC_CUST -->|New| SEC_NEW["SecurityLicense\nNewCustomerCard"]
+  SEC_CUST -->|Existing| SEC_ROLE{"User\nRole?"}
+  SEC_ROLE -->|Super Admin| SEC_SA["SecurityLicense\nExistingCustomer\nSuperAdminCard"]
+  SEC_ROLE -->|IAM Admin| SEC_IAM["SecurityLicense\nExistingCustomer\nIAMAdminCard"]
+
+  REC_CUST -->|New| REC_NEW["RecoveryLicense\nNewCustomerCard"]
+  REC_CUST -->|Existing| REC_EX["RecoveryLicense\nExistingCustomerCard"]
+
+  style OB fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style LIC fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style SEC_CUST fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style REC_CUST fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style SEC_ROLE fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style SEC_NEW fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style SEC_SA fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style SEC_IAM fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style REC_NEW fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style REC_EX fill:#4ade80,stroke:#22c55e,color:#0f172a
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Dashboard Version Selector -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Dashboard — Version Selection</h2>
+      <span class="section-badge badge-ftux">Feature Flags</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  DASH(["Dashboard Page"]) --> V2{"Identity Security\nV2 flag ON?"}
+  V2 -->|Yes| PERM{"Has inventory\npermission for any\nidentity snappable?"}
+  V2 -->|No| V1{"Identity Security\nV1 flag ON?"}
+  PERM -->|Yes| V2_FULL["<b>V2 Protection &amp; Security</b>\nAll 8 widgets"]
+  PERM -->|No| V2_SEC["<b>V2 Security-Only</b>\n7 widgets (no Protection Overview)"]
+  V1 -->|Yes| V1_DASH["<b>V1 Dashboard</b>"]
+  V1 -->|No| BETA["<b>Beta Dashboard</b>\n(default fallback)"]
+
+  style DASH fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style V2 fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style V1 fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style PERM fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style V2_FULL fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style V2_SEC fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style V1_DASH fill:#334155,stroke:#475569,color:#e2e8f0
+  style BETA fill:#334155,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- 3a. Dashboard — All 8 Widgets Overview -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Dashboard — All 8 Widgets Overview</h2>
+      <span class="section-badge badge-partial">8 Widgets</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart LR
+  subgraph CORE["Always Visible"]
+    W1["1. Active\nViolations"]
+    W2["2. Daywise\nViolations"]
+    W4["4. Privileged\nAccounts"]
+    W5["5. Identity\nAlerts"]
+    W6["6. Identity\nInsights"]
+  end
+
+  subgraph PERM_GATED["Requires Inventory Permission"]
+    W3["3. Protection\nOverview"]
+  end
+
+  subgraph FLAG_GATED["Feature-Flag Gated"]
+    W7["7. Total User\nMetrics\n(REL_ENABLE_IR_TOTAL\n_USER_METRICS)"]
+    W8["8. Activity\nPulse\n(REL_ENABLE_IR_ACTIVITY\n_PULSE)"]
+  end
+
+  style CORE fill:#1e293b,stroke:#4ade80,color:#4ade80
+  style PERM_GATED fill:#1e293b,stroke:#a78bfa,color:#a78bfa
+  style FLAG_GATED fill:#1e293b,stroke:#fbbf24,color:#fbbf24
+  style W1 fill:#334155,stroke:#475569,color:#e2e8f0
+  style W2 fill:#334155,stroke:#475569,color:#e2e8f0
+  style W3 fill:#334155,stroke:#475569,color:#e2e8f0
+  style W4 fill:#334155,stroke:#475569,color:#e2e8f0
+  style W5 fill:#334155,stroke:#475569,color:#e2e8f0
+  style W6 fill:#334155,stroke:#475569,color:#e2e8f0
+  style W7 fill:#334155,stroke:#475569,color:#e2e8f0
+  style W8 fill:#334155,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 1: Active Violations -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 1: Active Violations (Overall + By Category)</h2>
+      <span class="section-badge badge-ftux">FTUX + Error + Loading</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  AV(["Active Violations Widget"]) --> Q{"Query\nresult?"}
+  Q -->|Error| ERR["<b>Error State</b>\nIdentityResiliencyWidgetErrorState\nError icon + retry link"]
+  Q -->|Loading| LOAD["<b>Loading State</b>\nSkeletonLoader in both\nOverall + By Category panels"]
+  Q -->|Success| FTUX_CHECK{"maxLastEvaluatedAt\n=== null?"}
+
+  FTUX_CHECK -->|"Yes (never evaluated)"| FTUX["<b>FTUX State</b>\nIrActiveViolationsFtuxState\nSyncing animation +\nLearn More link to docs"]
+  FTUX_CHECK -->|No| DATA["<b>Normal State</b>"]
+
+  DATA --> OVERALL["<b>Overall Panel</b>\nDonut chart by severity\n(Critical / High / Medium / Low)"]
+  DATA --> BYCAT["<b>By Category Panel</b>\n2-column grid of\nIrCategoryActiveViolationsSections"]
+
+  BYCAT --> POL_Q{"Policies\nquery?"}
+  POL_Q -->|Error| POL_ERR["AttachedNotification\nwarning banner +\nretry button"]
+  POL_Q -->|OK| POL_OK["Scanned policy\ncounts per category"]
+
+  style AV fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style FTUX fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style OVERALL fill:#334155,stroke:#475569,color:#e2e8f0
+  style BYCAT fill:#334155,stroke:#475569,color:#e2e8f0
+  style POL_ERR fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style POL_OK fill:#334155,stroke:#475569,color:#e2e8f0
+  style Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style FTUX_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style POL_Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 2: Daywise Violations -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 2: Daywise Violations</h2>
+      <span class="section-badge badge-partial">Error + Empty + Loading</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  DW(["Daywise Violations Widget"]) --> TR["User-selectable\ntime range filter\nin header"]
+  DW --> Q{"Query\nresult?"}
+  Q -->|Error| ERR["<b>Error State</b>\nIdentityResiliencyWidgetErrorState\nError icon + retry link"]
+  Q -->|Loading| LOAD["<b>Loading State</b>\nPageLoader spinner"]
+  Q -->|Success| EMPTY_CHECK{"totalViolations\nCreated === 0?"}
+
+  EMPTY_CHECK -->|Yes| EMPTY["<b>Empty State</b>\nSparkAreaChart with\nempty state message TID"]
+  EMPTY_CHECK -->|No| DATA["<b>Normal State</b>\nStacked area chart\n4 severity series:\nCritical / High /\nMedium / Low"]
+
+  style DW fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style EMPTY fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style TR fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style EMPTY_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 3: Protection Overview -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 3: Protection Overview</h2>
+      <span class="section-badge badge-partial">Error + No Data + Okta Banner</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  PO(["Protection Overview Panel\n(requires inventory permission)"]) --> Q{"4 IDP queries\n(domain, forest,\nAzure AD, Okta)"}
+  Q -->|Any Loading| LOAD["<b>Loading State</b>\nSkeletonLoader"]
+  Q -->|Any Error| ERR["<b>Error State</b>\nGenericErrorState"]
+  Q -->|All Success| DATA_CHECK{"Any IDP\nsnappable data?"}
+
+  DATA_CHECK -->|No| NO_DATA["<b>No Data State</b>\nGenericErrorState\n(same component as error)"]
+  DATA_CHECK -->|Yes| FLOW["<b>Normal State</b>\nProtectionOverviewFlowChart"]
+
+  FLOW --> IDP1["Azure AD\nvisibility check"]
+  FLOW --> IDP2["On-Prem AD\nDomain visibility"]
+  FLOW --> IDP3["On-Prem AD\nForest visibility"]
+  FLOW --> IDP4["Okta\nvisibility check"]
+
+  IDP4 --> OKTA_CHECK{"Okta visible AND\nnot dismissed?"}
+  OKTA_CHECK -->|Yes| OKTA_BANNER["<b>Okta Integration Notification</b>\nInfo banner (auto-collapse)\nDismissible via user settings"]
+  OKTA_CHECK -->|No| OKTA_NONE["No banner"]
+
+  style PO fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style NO_DATA fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style FLOW fill:#334155,stroke:#475569,color:#e2e8f0
+  style OKTA_BANNER fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style OKTA_NONE fill:#334155,stroke:#475569,color:#e2e8f0
+  style IDP1 fill:#334155,stroke:#475569,color:#e2e8f0
+  style IDP2 fill:#334155,stroke:#475569,color:#e2e8f0
+  style IDP3 fill:#334155,stroke:#475569,color:#e2e8f0
+  style IDP4 fill:#334155,stroke:#475569,color:#e2e8f0
+  style Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style DATA_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style OKTA_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 4: Privileged Accounts -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 4: Privileged Accounts</h2>
+      <span class="section-badge badge-partial">Error + Empty + Loading</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  PA(["Privileged Accounts Panel"]) --> TR["Date range filter:\n24h / 3d / 7d / 14d / 30d"]
+  PA --> Q{"Query\nresult?"}
+  Q -->|Loading| LOAD["<b>Loading State</b>\nRkDonutChart with\nloading spinner"]
+  Q -->|Error| ERR["<b>Error State</b>\nIdentityResiliencyWidgetErrorState\nError icon + retry link"]
+  Q -->|Success| EMPTY_CHECK{"totalSummary\n.count === 0?"}
+
+  EMPTY_CHECK -->|Yes| EMPTY["<b>Empty State</b>\nIdentityResiliencyWidgetEmptyState\nNoDataFoundEmptyStateImg\n+ No data found message"]
+  EMPTY_CHECK -->|No| DATA["<b>Normal State</b>\nRkDonutChart\nUsers (Indigo) vs\nService Accounts (Violet)\n+ trend delta in center"]
+
+  style PA fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style EMPTY fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style TR fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style EMPTY_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 5: Identity Alerts -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 5: Identity Alerts</h2>
+      <span class="section-badge badge-partial">3 Independent Queries</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  IA(["Identity Alerts Widget"]) --> TR["Time range filter\nin header"]
+  IA --> COUNTS["<b>Count Blocks</b>\n2 independent queries"]
+  IA --> CHART["<b>Chart Area</b>\n1 query"]
+
+  COUNTS --> OQ{"Open count\nquery?"}
+  OQ -->|Loading| OQ_LOAD["DataBlock\nwith skeleton"]
+  OQ -->|Done| OQ_DATA["Open alerts\ncount (clickable)"]
+
+  COUNTS --> IPQ{"In Progress\ncount query?"}
+  IPQ -->|Loading| IPQ_LOAD["DataBlock\nwith skeleton"]
+  IPQ -->|Done| IPQ_DATA["In Progress\ncount (clickable)"]
+
+  CHART --> CQ{"Chart\nquery?"}
+  CQ -->|Loading| CQ_LOAD["SparkAreaChart\nwith PageLoader"]
+  CQ -->|Error| CQ_ERR["SparkAreaChart\nempty state"]
+  CQ -->|Success| CQ_DATA["Daily violations\narea chart"]
+
+  style IA fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style TR fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style COUNTS fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style CHART fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style OQ_LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style OQ_DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style IPQ_LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style IPQ_DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style CQ_LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style CQ_ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style CQ_DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style OQ fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style IPQ fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style CQ fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 6: Identity Insights -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 6: Identity Insights</h2>
+      <span class="section-badge badge-partial">Error + Feature Flags</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  II(["Identity Insights Panel"]) --> IDP["IDP type filter:\nAll / Azure AD /\nOn-Prem AD / Okta"]
+  II --> Q{"Query\nresult?"}
+  Q -->|Loading| LOAD["<b>Loading State</b>\nIdentityInsightsChart\nwith loading spinners"]
+  Q -->|Error| ERR["<b>Error State</b>\nIdentityResiliencyWidgetErrorState\n(vertical layout)"]
+  Q -->|Success| DATA["<b>Normal State</b>\nHorizontal stacked bars"]
+
+  DATA --> BAR1["<b>At-Risk Identities</b>\nAlways visible\nHuman vs Non-Human split\n(Indigo vs Violet)"]
+  DATA --> BAR2["<b>Privileged Identities</b>\nAlways visible\nHuman vs Non-Human split"]
+  DATA --> BAR3_CHECK{"IR_DATA_ACCESS_LISTVIEW\nflag ON?\nAND dspmDataVisible?"}
+  BAR3_CHECK -->|Yes| BAR3["<b>Sensitive Identities</b>\nHuman vs Non-Human split"]
+  BAR3_CHECK -->|No| BAR3_HIDDEN["Sensitive bar\nnot rendered"]
+
+  style II fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style IDP fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style BAR1 fill:#334155,stroke:#475569,color:#e2e8f0
+  style BAR2 fill:#334155,stroke:#475569,color:#e2e8f0
+  style BAR3 fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style BAR3_HIDDEN fill:#334155,stroke:#475569,color:#94a3b8
+  style Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style BAR3_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 7: Total User Metrics -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 7: Total User Metrics</h2>
+      <span class="section-badge badge-partial">Feature-Flag Gated</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  TUM_GATE{"Feature flag\nREL_ENABLE_IR_TOTAL_USER\n_METRICS_WIDGET_DASHBOARD?"} -->|Off| TUM_HIDDEN["Widget not rendered"]
+  TUM_GATE -->|On| TUM(["Total User Metrics Widget"])
+
+  TUM --> FILTERS["IDP filter + Time range\nChipRowSelect in header"]
+  TUM --> Q{"Query\nresult?"}
+  Q -->|Error| ERR["<b>Error State</b>\nIdentityResiliencyWidgetErrorState\nError icon + retry link"]
+  Q -->|Loading| LOAD["<b>Loading State</b>\nAggregationDisplay\nwith skeleton loaders"]
+  Q -->|Success| DATA["<b>Normal State</b>\nCentral total count\nwith trend delta\n+ 4 breakdown metrics\n(each clickable)"]
+
+  style TUM_GATE fill:#1e293b,stroke:#fbbf24,color:#fbbf24
+  style TUM_HIDDEN fill:#334155,stroke:#475569,color:#94a3b8
+  style TUM fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style FILTERS fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Widget 8: Activity Pulse -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Widget 8: Activity Pulse</h2>
+      <span class="section-badge badge-partial">Feature-Flag Gated</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  AP_GATE{"Feature flag\nREL_ENABLE_IR_ACTIVITY\n_PULSE_WIDGET_DASHBOARD?"} -->|Off| AP_HIDDEN["Widget not rendered"]
+  AP_GATE -->|On| AP(["Activity Pulse Widget"])
+
+  AP --> FILTERS["IDP filter + Time range\n+ Clickable metric selector"]
+  AP --> Q{"Query\nresult?"}
+  Q -->|Error| ERR["<b>Error State</b>\nIdentityResiliencyWidgetErrorState\nError icon + retry link"]
+  Q -->|Loading| LOAD["<b>Loading State</b>\nMetrics display spinner +\nChart PageLoader"]
+  Q -->|Success| DATA["<b>Normal State</b>\n3-section layout"]
+
+  DATA --> SEC1["<b>Top: Metrics Strip</b>\nOverview metrics with\nselectable indicator"]
+  DATA --> SEC2["<b>Bottom-Left: Area Chart</b>\nActivity over time\nfor selected metric"]
+  DATA --> SEC3["<b>Bottom-Right: Top Actors</b>\nList of top actors\nfor selected metric"]
+
+  SEC2 --> CHART_CHECK{"Data points\nfor metric?"}
+  CHART_CHECK -->|No| CHART_EMPTY["<b>Chart Empty State</b>\nEmpty state message TID"]
+  CHART_CHECK -->|Yes| CHART_OK["Area chart\nwith data"]
+
+  style AP_GATE fill:#1e293b,stroke:#fbbf24,color:#fbbf24
+  style AP_HIDDEN fill:#334155,stroke:#475569,color:#94a3b8
+  style AP fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style FILTERS fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style LOAD fill:#334155,stroke:#475569,color:#e2e8f0
+  style DATA fill:#334155,stroke:#475569,color:#e2e8f0
+  style SEC1 fill:#334155,stroke:#475569,color:#e2e8f0
+  style SEC2 fill:#334155,stroke:#475569,color:#e2e8f0
+  style SEC3 fill:#334155,stroke:#475569,color:#e2e8f0
+  style CHART_EMPTY fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style CHART_OK fill:#334155,stroke:#475569,color:#e2e8f0
+  style Q fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style CHART_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Alerts -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Alerts Page</h2>
+      <span class="section-badge badge-ftux">Empty State</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  ALERTS(["Alerts Page"]) --> A_CHECK{"Has\nalerts?"}
+  A_CHECK -->|No| A_EMPTY["IdentityResiliencyAlerts\nEmptyState\n'All is Good' illustration"]
+  A_CHECK -->|Yes| A_OK["Normal alerts\ntable"]
+
+  A_EMPTY --> CS_CHECK{"CrowdStrike\nenabled but\nnot configured?"}
+  CS_CHECK -->|Yes| CS_LINK["Shows link to\nintegration settings"]
+  CS_CHECK -->|No| CS_NONE["Standard empty\nmessage only"]
+
+  style ALERTS fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style A_EMPTY fill:#4ade80,stroke:#22c55e,color:#0f172a
+  style A_OK fill:#334155,stroke:#475569,color:#e2e8f0
+  style CS_LINK fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style CS_NONE fill:#334155,stroke:#475569,color:#e2e8f0
+  style A_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style CS_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Identities -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Identities (Inventory) &amp; Details</h2>
+      <span class="section-badge badge-partial">Partial</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  ID(["Identities List"]) --> ID_LIST["Normal table view"]
+  ID_LIST --> HYBRID["HybridStatePopover\nEmptyState\n(popover-level)"]
+
+  ID --> DETAIL(["Identity Details"])
+  DETAIL --> TAB_OV["Overview Tab\n(no FTUX)"]
+  DETAIL --> TAB_ACT["Activity Tab\n(no FTUX)"]
+  DETAIL --> TAB_APP["App Access Tab"]
+  DETAIL --> TAB_VIOL["Violations Tab\n(no FTUX)"]
+  DETAIL --> TAB_OTHER["Members / Memberships\nRoles / Settings\n(no FTUX)"]
+
+  TAB_APP --> APP_CHECK{"Has app\naccess data?"}
+  APP_CHECK -->|No| APP_EMPTY["AccessGraph\nEmptyState"]
+  APP_CHECK -->|Yes| APP_OK["Normal graph\nview"]
+
+  style ID fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style DETAIL fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style HYBRID fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style APP_EMPTY fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style APP_OK fill:#334155,stroke:#475569,color:#e2e8f0
+  style ID_LIST fill:#334155,stroke:#475569,color:#e2e8f0
+  style TAB_OV fill:#334155,stroke:#475569,color:#e2e8f0
+  style TAB_ACT fill:#334155,stroke:#475569,color:#e2e8f0
+  style TAB_VIOL fill:#334155,stroke:#475569,color:#e2e8f0
+  style TAB_OTHER fill:#334155,stroke:#475569,color:#e2e8f0
+  style APP_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style TAB_APP fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Sign-In Logs & Activity Log -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Sign-In Logs &amp; Activity Log</h2>
+      <span class="section-badge badge-partial">Partial</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart LR
+  SIL(["Sign-In Logs"]) --> SIL_CHECK{"Log entry\nselected?"}
+  SIL_CHECK -->|No| SIL_EMPTY["SignInLogPanel\nEmptyState\n(right panel)"]
+  SIL_CHECK -->|Error| SIL_ERR["SignInLogPanel\nError"]
+  SIL_CHECK -->|Yes| SIL_OK["Normal detail\nview"]
+
+  AL(["Activity Log"]) --> AL_CHECK{"Activity\nselected?"}
+  AL_CHECK -->|No| AL_EMPTY["ActivityLogRightPanel\nContent empty state"]
+  AL_CHECK -->|Yes| AL_OK["Normal detail\nview"]
+
+  style SIL fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style AL fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style SIL_EMPTY fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style SIL_ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style AL_EMPTY fill:#fbbf24,stroke:#f59e0b,color:#0f172a
+  style SIL_OK fill:#334155,stroke:#475569,color:#e2e8f0
+  style AL_OK fill:#334155,stroke:#475569,color:#e2e8f0
+  style SIL_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+  style AL_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Pages with No FTUX -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Pages with No FTUX / Empty State</h2>
+      <span class="section-badge badge-none">No FTUX</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart LR
+  subgraph NO_FTUX["No Dedicated FTUX — Table/Generic Empty Only"]
+    AR["Alert Rules\n(table empty)"]
+    CFG["Configurations\nGPO / CAP\n(table empty)"]
+    CL["Clusters\n(table empty)"]
+    INF["Infrastructure\n/ RCV"]
+    RISK["Risks /\nPolicies"]
+  end
+
+  subgraph EXTERNAL["Delegated to External Packages"]
+    EVT["Activities\n(@rubrik/events)"]
+    RPT["Reports\n(@rubrik/report)"]
+  end
+
+  subgraph NOT_IMPL["Not Implemented"]
+    SLA["SLA Domains\nRoutes defined,\nno components"]
+  end
+
+  style NO_FTUX fill:#1e293b,stroke:#475569,color:#94a3b8
+  style EXTERNAL fill:#1e293b,stroke:#8b5cf6,color:#a78bfa
+  style NOT_IMPL fill:#1e293b,stroke:#ef4444,color:#f87171
+  style AR fill:#334155,stroke:#475569,color:#e2e8f0
+  style CFG fill:#334155,stroke:#475569,color:#e2e8f0
+  style CL fill:#334155,stroke:#475569,color:#e2e8f0
+  style INF fill:#334155,stroke:#475569,color:#e2e8f0
+  style RISK fill:#334155,stroke:#475569,color:#e2e8f0
+  style EVT fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style RPT fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style SLA fill:#f87171,stroke:#ef4444,color:#0f172a
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Inventory Hierarchy -->
+  <div class="section">
+    <div class="section-header" onclick="toggleSection(this)">
+      <span class="chevron">&#x25BC;</span>
+      <h2>Inventory Hierarchy (Identity Providers)</h2>
+      <span class="section-badge badge-partial">Error State Only</span>
+    </div>
+    <div class="section-body">
+      <div class="mermaid">
+flowchart TD
+  INV(["Inventory Hierarchy"]) --> INV_CHECK{"API returns\ninventory cards?"}
+  INV_CHECK -->|Error| INV_ERR["Generic API\nerror message"]
+  INV_CHECK -->|Yes| INV_OK["Provider cards"]
+
+  INV_OK --> AAD["Azure AD /\nEntra ID"]
+  INV_OK --> OKTA["Okta"]
+  INV_OK --> OPAD["On-Prem AD"]
+
+  AAD --> AAD_DET["Directories\nSetup\nDetails (Overview + Events)"]
+  OKTA --> OKTA_DET["Tenants\nSetup\nDetails (Overview + Events)"]
+  OPAD --> OPAD_DET["Domains\nDetails (DCs + Forest\n+ Overview + Events)"]
+
+  style INV fill:#38bdf8,stroke:#0ea5e9,color:#0f172a
+  style INV_ERR fill:#f87171,stroke:#ef4444,color:#0f172a
+  style INV_OK fill:#334155,stroke:#475569,color:#e2e8f0
+  style AAD fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style OKTA fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style OPAD fill:#a78bfa,stroke:#8b5cf6,color:#0f172a
+  style AAD_DET fill:#334155,stroke:#475569,color:#e2e8f0
+  style OKTA_DET fill:#334155,stroke:#475569,color:#e2e8f0
+  style OPAD_DET fill:#334155,stroke:#475569,color:#e2e8f0
+  style INV_CHECK fill:#1e293b,stroke:#475569,color:#e2e8f0
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary Table -->
+  <h2 style="margin: 2rem 0 1rem; font-size: 1.25rem;">Complete Summary Table</h2>
+  <table class="summary-table">
+    <thead>
+      <tr>
+        <th>Page</th>
+        <th>FTUX?</th>
+        <th>State Type</th>
+        <th>Trigger</th>
+        <th>Assign SLA?</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Setup (Initial FTUX)</strong></td>
+        <td><span class="tag tag-yes">YES</span></td>
+        <td>Full FTUX — FtuxEmptyState</td>
+        <td>No identity providers configured</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Onboarding</strong></td>
+        <td><span class="tag tag-yes">YES</span></td>
+        <td>Full FTUX — 5 card variants</td>
+        <td>License + role + customer type gating</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Dashboard</strong></td>
+        <td><span class="tag tag-partial">PARTIAL</span></td>
+        <td>Widget-level empty states</td>
+        <td>Per-widget data availability</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;1. Active Violations</td>
+        <td></td>
+        <td>FTUX (syncing animation) + Error + Loading</td>
+        <td>maxLastEvaluatedAt === null / query error</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;2. Daywise Violations</td>
+        <td></td>
+        <td>Empty (chart message) + Error + Loading</td>
+        <td>totalViolationsCreated === 0 / query error</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;3. Protection Overview</td>
+        <td></td>
+        <td>No Data + Error + Okta Info Banner</td>
+        <td>No IDP snappables / query error / Okta visible</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;4. Privileged Accounts</td>
+        <td></td>
+        <td>Empty (NoDataFound) + Error + Loading</td>
+        <td>totalSummary.count === 0 / query error</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;5. Identity Alerts</td>
+        <td></td>
+        <td>3 independent loading states + chart error</td>
+        <td>Open/InProgress count loading / chart query error</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;6. Identity Insights</td>
+        <td></td>
+        <td>Error (vertical) + feature-flag gated bar</td>
+        <td>Query error / IR_DATA_ACCESS_LISTVIEW flag</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;7. Total User Metrics</td>
+        <td><span class="tag tag-partial">FLAG</span></td>
+        <td>Error + Loading (skeleton) — flag gated</td>
+        <td>REL_ENABLE_IR_TOTAL_USER_METRICS off = hidden</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td>&nbsp;&nbsp;8. Activity Pulse</td>
+        <td><span class="tag tag-partial">FLAG</span></td>
+        <td>Error + Loading + Chart Empty — flag gated</td>
+        <td>REL_ENABLE_IR_ACTIVITY_PULSE off = hidden</td>
+        <td></td>
+      </tr>
+      <tr>
+        <td><strong>Alerts</strong></td>
+        <td><span class="tag tag-yes">YES</span></td>
+        <td>"All is Good" empty state</td>
+        <td>No alerts + optional CrowdStrike link</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Alert Rules</strong></td>
+        <td><span class="tag tag-no">NO</span></td>
+        <td>Table empty state</td>
+        <td>No rules configured</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Identities (Inventory)</strong></td>
+        <td><span class="tag tag-partial">PARTIAL</span></td>
+        <td>Popover + graph empty states</td>
+        <td>No hybrid data / no app access</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Sign-In Logs</strong></td>
+        <td><span class="tag tag-partial">PARTIAL</span></td>
+        <td>Panel empty state + error</td>
+        <td>No log selected / error loading</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Activity Log</strong></td>
+        <td><span class="tag tag-partial">PARTIAL</span></td>
+        <td>Panel empty state</td>
+        <td>No activity selected</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Configurations (GPO/CAP)</strong></td>
+        <td><span class="tag tag-no">NO</span></td>
+        <td>Table empty state</td>
+        <td>No configurations</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Inventory Hierarchy</strong></td>
+        <td><span class="tag tag-partial">PARTIAL</span></td>
+        <td>API error state</td>
+        <td>API failure / no cards</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Clusters</strong></td>
+        <td><span class="tag tag-no">NO</span></td>
+        <td>Table empty state</td>
+        <td>No clusters</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Infrastructure / RCV</strong></td>
+        <td><span class="tag tag-no">NO</span></td>
+        <td>None found</td>
+        <td>—</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Risks / Policies</strong></td>
+        <td><span class="tag tag-no">NO</span></td>
+        <td>None found</td>
+        <td>—</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Activities</strong></td>
+        <td><span class="tag tag-no">NO</span></td>
+        <td>External (@rubrik/events)</td>
+        <td>—</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>Reports</strong></td>
+        <td><span class="tag tag-no">NO</span></td>
+        <td>External (@rubrik/report)</td>
+        <td>—</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+      <tr>
+        <td><strong>SLA Domains</strong></td>
+        <td><span class="tag tag-sla">N/A</span></td>
+        <td>Routes only — no components</td>
+        <td>Not implemented</td>
+        <td><span class="tag tag-sla">NO</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+</div>
+
+<footer>
+  Generated from spark-ui codebase analysis &bull; packages/identity-resilience-room &amp; packages/identity-security-posture
+</footer>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      primaryColor: '#1e293b',
+      primaryBorderColor: '#475569',
+      primaryTextColor: '#e2e8f0',
+      lineColor: '#475569',
+      secondaryColor: '#334155',
+      tertiaryColor: '#0f172a',
+      fontSize: '14px'
+    },
+    flowchart: {
+      htmlLabels: true,
+      curve: 'basis',
+      padding: 15,
+      nodeSpacing: 30,
+      rankSpacing: 40
+    }
+  });
+
+  function toggleSection(header) {
+    header.parentElement.classList.toggle('collapsed');
+  }
+</script>
+</body>
+</html>
